@@ -94,12 +94,19 @@ class GoogleAuth extends ChangeNotifier {
 
   String _describe(Object e) {
     if (e is GoogleSignInException) {
-      return switch (e.code) {
-        GoogleSignInExceptionCode.canceled => 'Đã huỷ đăng nhập.',
+      final detail = [e.code.name, if ((e.description ?? '').isNotEmpty) e.description].join(': ');
+      final hint = switch (e.code) {
+        GoogleSignInExceptionCode.canceled =>
+          'Đăng nhập bị huỷ. Nếu bạn không tự bấm huỷ thì thường là do OAuth client Android '
+              '(package name / SHA-1) chưa khai báo đúng trong Google Cloud.',
         GoogleSignInExceptionCode.clientConfigurationError =>
-          'Cấu hình Google chưa đúng (OAuth client Android / SHA-1). ${e.description ?? ''}',
-        _ => 'Lỗi đăng nhập Google: ${e.description ?? e.code.name}',
+          'Cấu hình Google chưa đúng: kiểm tra OAuth client Android (package name / SHA-1) '
+              'và Web client ID cùng một dự án Google Cloud.',
+        GoogleSignInExceptionCode.providerConfigurationError =>
+          'Điện thoại thiếu hoặc chưa cập nhật Google Play Services.',
+        _ => 'Lỗi đăng nhập Google.',
       };
+      return '$hint\n(Mã lỗi: $detail)';
     }
     return 'Lỗi đăng nhập Google: $e';
   }

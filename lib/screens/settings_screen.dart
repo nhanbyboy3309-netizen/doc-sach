@@ -62,7 +62,10 @@ class SettingsScreen extends StatelessWidget {
               if (s.auth.lastError != null)
                 ListTile(
                   leading: Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error),
-                  title: Text(s.auth.lastError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  title: SelectableText(
+                    s.auth.lastError!,
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
                 ),
               if (acc != null) ...[
                 ListTile(
