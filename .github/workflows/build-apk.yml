@@ -1,15 +1,13 @@
 # Build APK cho ứng dụng Đọc Sách.
-# - Mỗi lần đẩy code: chạy kiểm tra + test, build APK, đính kèm
-#   vào trang Actions (mục "Artifacts" -> doc-sach-apk).
-# - Đẩy tag dạng reader-v1.0.0: tạo GitHub Release kèm file APK.
+# Mỗi lần đẩy code lên main: chạy kiểm tra + test, build APK có số bản = số lần chạy
+# workflow, rồi tạo GitHub Release (tag v<version>-b<số bản>) kèm DocSach.apk.
+# Ứng dụng trên điện thoại đọc bản phát hành mới nhất để tự cập nhật.
 name: Đọc Sách - build APK
 
 on:
   push:
     branches:
       - main
-    tags:
-      - 'reader-v*'
   workflow_dispatch:
 
 permissions:
@@ -65,7 +63,9 @@ jobs:
           if [ -n "$GOOGLE_SERVER_CLIENT_ID" ]; then
             EXTRA="--dart-define=GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID"
           fi
-          flutter build apk --release $EXTRA
+          VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          flutter build apk --release --build-name="$VERSION" --build-number=${{ github.run_number }} $EXTRA
           cp build/app/outputs/flutter-apk/app-release.apk build/DocSach.apk
 
       - uses: actions/upload-artifact@v4
@@ -73,9 +73,13 @@ jobs:
           name: doc-sach-apk
           path: build/DocSach.apk
 
-      - name: GitHub Release
-        if: startsWith(github.ref, 'refs/tags/reader-v')
+      - name: GitHub Release (để ứng dụng tự cập nhật)
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ env.VERSION }}-b${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Đọc Sách ${{ env.VERSION }} (bản ${{ github.run_number }})
+          body: ${{ github.event.head_commit.message }}
           files: build/DocSach.apk
-          name: Đọc Sách ${{ github.ref_name }}
+          make_latest: true

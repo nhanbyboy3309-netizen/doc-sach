@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../app.dart';
 import '../config.dart';
 import '../services/sync_service.dart';
+import '../services/update_service.dart';
+import '../widgets/update_dialog.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -13,7 +15,7 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Cài đặt')),
       body: ListenableBuilder(
-        listenable: Listenable.merge([s.auth, s.sync, s.settings, s.store]),
+        listenable: Listenable.merge([s.auth, s.sync, s.settings, s.store, s.updates]),
         builder: (context, _) {
           final acc = s.auth.account;
           final last = s.settings.lastSync;
@@ -127,6 +129,35 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              if (s.updates.supported) ...[
+                const _Header('Cập nhật'),
+                ListTile(
+                  leading: s.updates.state == UpdateState.checking
+                      ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Icon(s.updates.state == UpdateState.available ? Icons.system_update : Icons.update),
+                  title: Text(
+                    s.updates.state == UpdateState.available
+                        ? 'Có bản mới: ${s.updates.latest!.name}'
+                        : 'Kiểm tra cập nhật',
+                  ),
+                  subtitle: Text(switch (s.updates.state) {
+                    UpdateState.upToDate =>
+                      'Đang dùng bản mới nhất (${s.updates.currentVersion}, bản ${s.updates.currentBuild})',
+                    UpdateState.error => s.updates.error ?? 'Lỗi kiểm tra cập nhật',
+                    UpdateState.downloading => 'Đang tải ${(s.updates.progress * 100).round()}%…',
+                    UpdateState.available => 'Bấm để tải và cài đặt',
+                    _ => 'Tự kiểm tra bản mới trên GitHub khi mở ứng dụng',
+                  }),
+                  onTap: s.updates.state == UpdateState.checking || s.updates.state == UpdateState.downloading
+                      ? null
+                      : () async {
+                          final r = s.updates.state == UpdateState.available
+                              ? s.updates.latest
+                              : await s.updates.check();
+                          if (r != null && context.mounted) await showUpdateDialog(context, r);
+                        },
+                ),
+              ],
               const _Header('Thống kê'),
               ListTile(
                 leading: const Icon(Icons.library_books_outlined),

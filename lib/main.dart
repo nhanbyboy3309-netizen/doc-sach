@@ -6,6 +6,7 @@ import 'services/google_auth.dart';
 import 'services/library_store.dart';
 import 'services/settings.dart';
 import 'services/sync_service.dart';
+import 'services/update_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,7 +17,7 @@ Future<void> main() async {
   final sync = SyncService(store, auth, settings);
   runApp(
     DocSachApp(
-      scope: AppScopeData(store: store, settings: settings, auth: auth, sync: sync),
+      scope: AppScopeData(store: store, settings: settings, auth: auth, sync: sync, updates: UpdateService()),
     ),
   );
   // Đăng nhập lại im lặng (nếu đã đăng nhập trước đó) -> tự đồng bộ.

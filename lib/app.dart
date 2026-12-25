@@ -7,14 +7,23 @@ import 'services/google_auth.dart';
 import 'services/library_store.dart';
 import 'services/settings.dart';
 import 'services/sync_service.dart';
+import 'services/update_service.dart';
+import 'widgets/update_dialog.dart';
 
 /// Các dịch vụ dùng chung, lấy ra bằng `AppScope.of(context)`.
 class AppScopeData {
-  const AppScopeData({required this.store, required this.settings, required this.auth, required this.sync});
+  const AppScopeData({
+    required this.store,
+    required this.settings,
+    required this.auth,
+    required this.sync,
+    required this.updates,
+  });
   final LibraryStore store;
   final AppSettings settings;
   final GoogleAuth auth;
   final SyncService sync;
+  final UpdateService updates;
 }
 
 class AppScope extends InheritedWidget {
@@ -78,8 +87,17 @@ class _HomeShellState extends State<HomeShell> {
       onResume: () {
         final s = AppScope.of(context);
         if (s.settings.autoSync) s.sync.sync();
+        _checkUpdate();
       },
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
+  }
+
+  /// Tự kiểm tra bản mới trên GitHub (tối đa vài lần mỗi ngày).
+  Future<void> _checkUpdate() async {
+    final updates = AppScope.of(context).updates;
+    final r = await updates.check(auto: true);
+    if (r != null && mounted) await showUpdateDialog(context, r);
   }
 
   @override

@@ -11,6 +11,7 @@ import 'package:doc_sach/services/google_auth.dart';
 import 'package:doc_sach/services/library_store.dart';
 import 'package:doc_sach/services/settings.dart';
 import 'package:doc_sach/services/sync_service.dart';
+import 'package:doc_sach/services/update_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,7 +71,7 @@ void main() {
       RepaintBoundary(
         key: _shotKey,
         child: DocSachApp(
-          scope: AppScopeData(store: store, settings: settings, auth: auth, sync: sync),
+          scope: AppScopeData(store: store, settings: settings, auth: auth, sync: sync, updates: UpdateService()),
         ),
       ),
     );
