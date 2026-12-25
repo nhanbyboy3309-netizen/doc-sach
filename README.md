@@ -30,17 +30,17 @@
 
 ## Cài lên điện thoại
 
-1. Vào mục **Releases** của repo → tải `DocSach.apk` của bản mới nhất
-   (hoặc tab **Actions** → lần chạy mới nhất → **doc-sach-apk**).
+1. Tải `DocSach.apk` mới nhất tại [doc-sach-releases/releases](https://github.com/nhanbyboy3309-netizen/doc-sach-releases/releases/latest)
+   (hoặc tab **Actions** của repo này → lần chạy mới nhất → **doc-sach-apk**).
 2. Mở file APK trên điện thoại, cho phép "Cài ứng dụng không rõ nguồn gốc".
 
 ### Tự cập nhật
 
-* Mỗi lần đẩy code lên `main`, GitHub Actions build APK và tạo một bản phát hành mới (tag `v<phiên bản>-b<số bản>`, số bản tăng dần).
+* Code nằm ở repo riêng tư này; APK được đăng lên repo **công khai** [`doc-sach-releases`](https://github.com/nhanbyboy3309-netizen/doc-sach-releases) để điện thoại tải được mà không cần đăng nhập GitHub.
+* Mỗi lần đẩy code lên `main`, GitHub Actions build APK và tạo một bản phát hành mới ở `doc-sach-releases` (tag `v<phiên bản>-b<số bản>`, số bản tăng dần).
+  Cần secret **`RELEASES_TOKEN`** (Settings → Secrets and variables → Actions): mã truy cập GitHub loại *fine-grained*, chỉ cho repo `doc-sach-releases`, quyền **Contents: Read and write**. Chưa có secret thì bản phát hành được đăng tạm vào repo này (điện thoại không thấy).
 * Khi mở ứng dụng (tối đa 6 giờ/lần) hoặc bấm **Cài đặt → Kiểm tra cập nhật**, app hỏi GitHub bản mới nhất; nếu số bản lớn hơn bản đang dùng thì hiện hộp thoại **Có bản cập nhật mới** → **Cập nhật** → tải APK → mở trình cài đặt của Android. Sách và ghi chú được giữ nguyên.
 * Lần đầu Android sẽ hỏi cho phép "Đọc Sách" cài ứng dụng — bật lên một lần là xong.
-* **Repo phải công khai** thì điện thoại mới đọc được bản phát hành (repo riêng tư cần mã truy cập). Nếu muốn giữ code riêng tư, đăng APK lên một repo công khai khác và build với
-  `--dart-define=UPDATE_REPO=chủ/tên-repo`.
 * Mọi bản phải ký cùng một khoá thì Android mới cho cài đè. Nếu đổi sang khoá riêng (xem dưới), phải gỡ bản cũ một lần.
 
 ## Cấu hình đăng nhập Google (làm 1 lần)

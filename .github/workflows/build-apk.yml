@@ -2,6 +2,11 @@
 # Mỗi lần đẩy code lên main: chạy kiểm tra + test, build APK có số bản = số lần chạy
 # workflow, rồi tạo GitHub Release (tag v<version>-b<số bản>) kèm DocSach.apk.
 # Ứng dụng trên điện thoại đọc bản phát hành mới nhất để tự cập nhật.
+#
+# Bản phát hành được đăng lên repo CÔNG KHAI nhanbyboy3309-netizen/doc-sach-releases
+# (để điện thoại tải được) khi có secret RELEASES_TOKEN: mã truy cập GitHub
+# (fine-grained) có quyền "Contents: Read and write" trên repo đó.
+# Chưa có secret -> đăng tạm vào chính repo này.
 name: Đọc Sách - build APK
 
 on:
@@ -24,6 +29,8 @@ jobs:
       KEY_PASSWORD: ${{ secrets.DOCSACH_KEY_PASSWORD }}
       # Tuỳ chọn: Web client ID khác với mặc định trong lib/config.dart.
       GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
+      RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+      RELEASES_REPO: nhanbyboy3309-netizen/doc-sach-releases
     steps:
       - uses: actions/checkout@v4
 
@@ -73,8 +80,20 @@ jobs:
           name: doc-sach-apk
           path: build/DocSach.apk
 
-      - name: GitHub Release (để ứng dụng tự cập nhật)
-        if: github.ref == 'refs/heads/main'
+      - name: Đăng bản phát hành lên repo công khai (để ứng dụng tự cập nhật)
+        if: github.ref == 'refs/heads/main' && env.RELEASES_TOKEN != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: ${{ env.RELEASES_REPO }}
+          token: ${{ env.RELEASES_TOKEN }}
+          tag_name: v${{ env.VERSION }}-b${{ github.run_number }}
+          name: Đọc Sách ${{ env.VERSION }} (bản ${{ github.run_number }})
+          body: ${{ github.event.head_commit.message }}
+          files: build/DocSach.apk
+          make_latest: true
+
+      - name: Đăng bản phát hành vào repo này (chưa có RELEASES_TOKEN)
+        if: github.ref == 'refs/heads/main' && env.RELEASES_TOKEN == ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}-b${{ github.run_number }}

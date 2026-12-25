@@ -18,8 +18,9 @@ class AppConfig {
   static const driveScopes = ['https://www.googleapis.com/auth/drive.file'];
 
   /// Repo GitHub chứa bản phát hành (GitHub Releases) để ứng dụng tự cập nhật.
-  /// Repo phải công khai thì điện thoại mới tải được bản mới.
-  static const updateRepo = String.fromEnvironment('UPDATE_REPO', defaultValue: 'nhanbyboy3309-netizen/doc-sach');
+  /// Repo phải công khai thì điện thoại mới tải được bản mới, nên code nằm ở
+  /// repo riêng tư doc-sach còn APK được đăng sang repo công khai này.
+  static const updateRepo = String.fromEnvironment('UPDATE_REPO', defaultValue: 'nhanbyboy3309-netizen/doc-sach-releases');
 
   /// Thư mục trên Google Drive chứa sách và dữ liệu đọc.
   static const driveFolderName = 'Đọc Sách';
