@@ -30,7 +30,8 @@
 
 ## Cài lên điện thoại
 
-1. Tải `DocSach.apk` mới nhất tại [doc-sach-releases/releases](https://github.com/nhanbyboy3309-netizen/doc-sach-releases/releases/latest)
+1. Tải [`DocSach.apk` mới nhất](https://github.com/nhanbyboy3309-netizen/doc-sach-releases/releases/latest/download/DocSach.apk)
+   (trang các bản: [doc-sach-releases/releases](https://github.com/nhanbyboy3309-netizen/doc-sach-releases/releases)).
    (hoặc tab **Actions** của repo này → lần chạy mới nhất → **doc-sach-apk**).
 2. Mở file APK trên điện thoại, cho phép "Cài ứng dụng không rõ nguồn gốc".
 
