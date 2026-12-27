@@ -19,7 +19,7 @@
 | **Bôi dòng** | Nhấn giữ để chọn chữ → **Bôi dòng**; 5 màu; chạm vào đoạn đã bôi để đổi màu, sửa, xoá |
 | **Ghi chú** | Chọn chữ → **Ghi chú**, hoặc ghi chú cho cả trang/đoạn; tab **Ghi chú** tổng hợp mọi cuốn, tìm kiếm, sao chép ra Markdown |
 | **Lật trang** | Chọn **Cuộn dọc** hoặc **Lật trang** (nút Aa khi đọc sách chữ, nút ⇅ khi đọc PDF, hoặc trong Cài đặt). Lật trang: vuốt ngang hoặc chạm cạnh trái/phải màn hình; chạm giữa để hiện thanh công cụ. Sách chữ được tự chia trang vừa màn hình theo cỡ chữ đang chọn |
-| **Đọc thoải mái** | Mục lục (PDF outline, EPUB nav/ncx), cỡ chữ, giãn dòng, chữ có/không chân, nền Sáng / Giấy cũ / Xanh dịu / Tối, chế độ tối cho cả ứng dụng |
+| **Đọc thoải mái** | Mục lục (PDF outline, EPUB nav/ncx); nút **Aa**: cỡ chữ, giãn dòng, **font chữ** (font máy có/không chân, Literata, Merriweather, Lora, Be Vietnam Pro, Nunito – đủ dấu tiếng Việt), **màu nền** Sáng / Giấy cũ / Xanh dịu / Tối, **màu chữ** tự chọn; chế độ tối cho cả ứng dụng |
 | **Đồng bộ Google Drive** | Đăng nhập Google → sách, vị trí đọc, đánh dấu, bôi dòng, ghi chú lưu trong thư mục **"Đọc Sách"** trên Drive; tự đồng bộ khi mở/thoát app và sau mỗi thay đổi; máy khác đăng nhập cùng tài khoản sẽ thấy sách (tải file về khi mở) |
 
 ### Đồng bộ hoạt động thế nào
@@ -38,7 +38,7 @@
 
 ### Tự cập nhật
 
-* Code nằm ở repo riêng tư này; APK được đăng lên repo **công khai** [`doc-sach-releases`](https://github.com/nhanbyboy3309-netizen/doc-sach-releases) để điện thoại tải được mà không cần đăng nhập GitHub.
+* App tìm bản mới ở **cả hai** repo `doc-sach` và [`doc-sach-releases`](https://github.com/nhanbyboy3309-netizen/doc-sach-releases), lấy bản có số lớn nhất. Repo nào **công khai** thì điện thoại mới đọc được: chỉ cần để `doc-sach` công khai là đủ (mỗi lần build đều đăng bản phát hành vào đây), hoặc giữ `doc-sach` riêng tư và để `doc-sach-releases` công khai kèm secret `RELEASES_TOKEN` (dưới đây).
 * Mỗi lần đẩy code lên `main`, GitHub Actions build APK và tạo một bản phát hành mới ở `doc-sach-releases` (tag `v<phiên bản>-b<số bản>`, số bản tăng dần).
   Cần secret **`RELEASES_TOKEN`** (Settings → Secrets and variables → Actions): mã truy cập GitHub loại *fine-grained*, chỉ cho repo `doc-sach-releases`, quyền **Contents: Read and write**. Chưa có secret thì bản phát hành được đăng tạm vào repo này (điện thoại không thấy).
 * Khi mở ứng dụng (tối đa 6 giờ/lần) hoặc bấm **Cài đặt → Kiểm tra cập nhật**, app hỏi GitHub bản mới nhất; nếu số bản lớn hơn bản đang dùng thì hiện hộp thoại **Có bản cập nhật mới** → **Cập nhật** → tải APK → mở trình cài đặt của Android. Sách và ghi chú được giữ nguyên.

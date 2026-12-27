@@ -134,7 +134,14 @@ void main() {
     await wait(t, 600);
     await t.tap(find.text('Giấy cũ'));
     await wait(t, 400);
+    await t.tap(find.text('Literata'));
+    await wait(t, 400);
+    await t.ensureVisible(find.byTooltip('Màu chữ').at(3));
+    await t.tap(find.byTooltip('Màu chữ').at(3)); // xanh đậm
+    await wait(t, 400);
     await shot(t, '07_cai_dat_hien_thi');
+    expect(settings.font, ReaderFont.literata);
+    expect(settings.textColor, isNotNull);
     Navigator.of(t.element(find.text('Giấy cũ'))).pop();
     await wait(t, 600);
     await shot(t, '08_doc_giay_cu');
@@ -152,7 +159,10 @@ void main() {
     expect(pageLabel, findsWidgets);
     final before = (t.widget(pageLabel.first) as Text).data;
     final screen = t.getRect(find.byType(PageView));
-    await t.tapAt(Offset(screen.right - 15, screen.center.dy)); // chạm cạnh phải -> trang sau
+    final parts = before!.split(' / ');
+    final atLast = parts[0] == parts[1];
+    // Chạm cạnh phải -> trang sau (đang ở trang cuối thì chạm cạnh trái -> trang trước).
+    await t.tapAt(Offset(atLast ? screen.left + 15 : screen.right - 15, screen.center.dy));
     await wait(t, 800);
     await shot(t, '08c_lat_trang_sau');
     final after = (t.widget(find.textContaining(RegExp(r'^\d+ / \d+$')).first) as Text).data;

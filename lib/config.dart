@@ -17,13 +17,13 @@ class AppConfig {
   /// (giống ứng dụng Quản lý tài chính) – không đọc được file khác của bạn.
   static const driveScopes = ['https://www.googleapis.com/auth/drive.file'];
 
-  /// Repo GitHub chứa bản phát hành (GitHub Releases) để ứng dụng tự cập nhật.
-  /// Repo phải công khai thì điện thoại mới tải được bản mới, nên code nằm ở
-  /// repo riêng tư doc-sach còn APK được đăng sang repo công khai này.
-  static const updateRepo = String.fromEnvironment(
-    'UPDATE_REPO',
-    defaultValue: 'nhanbyboy3309-netizen/doc-sach-releases',
-  );
+  /// Các repo GitHub có bản phát hành (GitHub Releases) để ứng dụng tự cập nhật; lấy bản
+  /// mới nhất trong số các repo đọc được. Repo phải công khai thì điện thoại mới đọc được:
+  /// doc-sach (workflow luôn đăng vào đây khi chưa có RELEASES_TOKEN) hoặc doc-sach-releases.
+  static const updateRepos = [
+    String.fromEnvironment('UPDATE_REPO', defaultValue: 'nhanbyboy3309-netizen/doc-sach-releases'),
+    'nhanbyboy3309-netizen/doc-sach',
+  ];
 
   /// Thư mục trên Google Drive chứa sách và dữ liệu đọc.
   static const driveFolderName = 'Đọc Sách';

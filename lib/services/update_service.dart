@@ -78,15 +78,30 @@ class UpdateService extends ChangeNotifier {
     notifyListeners();
     try {
       await _loadVersion();
-      final res = await _http.get(
-        Uri.parse('https://api.github.com/repos/${AppConfig.updateRepo}/releases/latest'),
-        headers: {'Accept': 'application/vnd.github+json'},
-      );
-      if (res.statusCode == 404) {
-        throw const HttpException('Chưa có bản phát hành công khai nào (repo riêng tư hoặc chưa phát hành).');
+      // Hỏi mọi repo phát hành, lấy bản có số bản lớn nhất.
+      AppRelease? best;
+      var otherError = 0;
+      for (final repo in AppConfig.updateRepos.toSet()) {
+        final res = await _http.get(
+          Uri.parse('https://api.github.com/repos/$repo/releases/latest'),
+          headers: {'Accept': 'application/vnd.github+json'},
+        );
+        if (res.statusCode == 404) continue; // repo riêng tư hoặc chưa có bản nào
+        if (res.statusCode != 200) {
+          otherError = res.statusCode;
+          continue;
+        }
+        final r = AppRelease.fromGitHub(jsonDecode(res.body) as Map<String, dynamic>);
+        if (r != null && (best == null || r.build > best.build)) best = r;
       }
-      if (res.statusCode != 200) throw HttpException('GitHub trả về lỗi ${res.statusCode}.');
-      latest = AppRelease.fromGitHub(jsonDecode(res.body) as Map<String, dynamic>);
+      if (best == null) {
+        throw HttpException(
+          otherError != 0
+              ? 'GitHub trả về lỗi $otherError.'
+              : 'Không đọc được bản phát hành nào trên GitHub: repo phát hành đang để riêng tư hoặc chưa có bản nào.',
+        );
+      }
+      latest = best;
       await prefs.setInt('updateCheckedAt', DateTime.now().millisecondsSinceEpoch);
       final l = latest;
       final newer = l != null && l.build > currentBuild;

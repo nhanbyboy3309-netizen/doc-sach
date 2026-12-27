@@ -1,0 +1,3 @@
+Các font trong thư mục này lấy từ Google Fonts, phát hành theo SIL Open Font License 1.1
+(https://openfontlicense.org): Literata, Merriweather, Lora, Be Vietnam Pro, Nunito.
+Bản quyền thuộc các tác giả tương ứng.

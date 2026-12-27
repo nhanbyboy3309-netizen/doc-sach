@@ -14,6 +14,35 @@ enum ReaderTheme {
   final Color foreground;
 }
 
+/// Font chữ khi đọc sách chữ. [family] null = font mặc định của máy.
+enum ReaderFont {
+  sans('Không chân (máy)', null),
+  serif('Có chân (máy)', 'serif'),
+  literata('Literata', 'Literata'),
+  merriweather('Merriweather', 'Merriweather'),
+  lora('Lora', 'Lora'),
+  beVietnam('Be Vietnam Pro', 'BeVietnamPro'),
+  nunito('Nunito', 'Nunito');
+
+  const ReaderFont(this.label, this.family);
+  final String label;
+  final String? family;
+}
+
+/// Màu chữ có thể chọn (ngoài màu theo nền).
+const readerTextColors = <Color>[
+  Color(0xFF000000),
+  Color(0xFF333333),
+  Color(0xFF5B4636),
+  Color(0xFF1A3A5F),
+  Color(0xFF1E4620),
+  Color(0xFF6B1E1E),
+  Color(0xFFB0B0B0),
+  Color(0xFFE8DCC0),
+  Color(0xFFF2E7A9),
+  Color(0xFFFFFFFF),
+];
+
 /// Cài đặt riêng của máy này (không đồng bộ).
 class AppSettings extends ChangeNotifier {
   AppSettings._(this._p);
@@ -31,8 +60,24 @@ class AppSettings extends ChangeNotifier {
   double get lineHeight => _p.getDouble('lineHeight') ?? 1.6;
   set lineHeight(double v) => _set(() => _p.setDouble('lineHeight', v));
 
-  bool get serif => _p.getBool('serif') ?? true;
-  set serif(bool v) => _set(() => _p.setBool('serif', v));
+  ReaderFont get font {
+    final name = _p.getString('readerFont');
+    if (name == null) return (_p.getBool('serif') ?? true) ? ReaderFont.serif : ReaderFont.sans;
+    return ReaderFont.values.firstWhere((f) => f.name == name, orElse: () => ReaderFont.serif);
+  }
+
+  set font(ReaderFont v) => _set(() => _p.setString('readerFont', v.name));
+
+  /// Màu chữ tự chọn; null = theo màu nền đang dùng.
+  Color? get textColor {
+    final v = _p.getInt('textColor');
+    return v == null ? null : Color(v);
+  }
+
+  set textColor(Color? v) => _set(() => v == null ? _p.remove('textColor') : _p.setInt('textColor', v.toARGB32()));
+
+  /// Màu chữ thực tế khi đọc.
+  Color get readerForeground => textColor ?? readerTheme.foreground;
 
   ReaderTheme get readerTheme =>
       ReaderTheme.values[(_p.getInt('readerTheme') ?? 0).clamp(0, ReaderTheme.values.length - 1)];

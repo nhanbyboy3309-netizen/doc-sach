@@ -250,7 +250,7 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
             '${layout.width.toStringAsFixed(1)}x${layout.height.toStringAsFixed(1)}|${style.fontSize}|'
             '${style.height}|${style.fontFamily}|$scaler|$_layoutSig';
         _ensurePages(tb, layout, key);
-        final muted = TextStyle(color: theme.foreground.withValues(alpha: 0.55), fontSize: 12);
+        final muted = TextStyle(color: style.color!.withValues(alpha: 0.55), fontSize: 12);
         return Listener(
           onPointerDown: (e) => _downX = e.localPosition.dx / c.maxWidth,
           child: PageView.builder(
@@ -413,65 +413,99 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) => ListenableBuilder(
         listenable: _settings,
         builder: (context, _) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, icon: Icon(Icons.swap_vert), label: Text('Cuộn dọc')),
-                    ButtonSegment(value: true, icon: Icon(Icons.auto_stories_outlined), label: Text('Lật trang')),
-                  ],
-                  selected: {_settings.pageTurn},
-                  onSelectionChanged: (v) => _settings.pageTurn = v.first,
-                ),
-                const SizedBox(height: 12),
-                Text('Cỡ chữ: ${_settings.fontSize.round()}'),
-                Slider(
-                  value: _settings.fontSize,
-                  min: 12,
-                  max: 34,
-                  divisions: 22,
-                  onChanged: (v) => _settings.fontSize = v,
-                ),
-                Text('Giãn dòng: ${_settings.lineHeight.toStringAsFixed(1)}'),
-                Slider(
-                  value: _settings.lineHeight,
-                  min: 1.2,
-                  max: 2.4,
-                  divisions: 12,
-                  onChanged: (v) => _settings.lineHeight = v,
-                ),
-                const SizedBox(height: 4),
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: true, label: Text('Chữ có chân')),
-                    ButtonSegment(value: false, label: Text('Chữ không chân')),
-                  ],
-                  selected: {_settings.serif},
-                  onSelectionChanged: (v) => _settings.serif = v.first,
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    for (final t in ReaderTheme.values)
-                      ChoiceChip(
-                        label: Text(t.label, style: TextStyle(color: t.foreground)),
-                        backgroundColor: t.background,
-                        selectedColor: t.background,
-                        selected: _settings.readerTheme == t,
-                        onSelected: (_) => _settings.readerTheme = t,
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: false, icon: Icon(Icons.swap_vert), label: Text('Cuộn dọc')),
+                      ButtonSegment(value: true, icon: Icon(Icons.auto_stories_outlined), label: Text('Lật trang')),
+                    ],
+                    selected: {_settings.pageTurn},
+                    onSelectionChanged: (v) => _settings.pageTurn = v.first,
+                  ),
+                  const SizedBox(height: 12),
+                  Text('Cỡ chữ: ${_settings.fontSize.round()}'),
+                  Slider(
+                    value: _settings.fontSize,
+                    min: 12,
+                    max: 34,
+                    divisions: 22,
+                    onChanged: (v) => _settings.fontSize = v,
+                  ),
+                  Text('Giãn dòng: ${_settings.lineHeight.toStringAsFixed(1)}'),
+                  Slider(
+                    value: _settings.lineHeight,
+                    min: 1.2,
+                    max: 2.4,
+                    divisions: 12,
+                    onChanged: (v) => _settings.lineHeight = v,
+                  ),
+                  const SizedBox(height: 4),
+                  const Text('Font chữ'),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final f in ReaderFont.values)
+                        ChoiceChip(
+                          label: Text(f.label, style: TextStyle(fontFamily: f.family, fontSize: 15)),
+                          selected: _settings.font == f,
+                          onSelected: (_) => _settings.font = f,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Màu nền'),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final t in ReaderTheme.values)
+                        ChoiceChip(
+                          label: Text(t.label, style: TextStyle(color: t.foreground)),
+                          backgroundColor: t.background,
+                          selectedColor: t.background,
+                          selected: _settings.readerTheme == t,
+                          onSelected: (_) => _settings.readerTheme = t,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Màu chữ'),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      _ColorDot(
+                        color: _settings.readerTheme.foreground,
+                        background: _settings.readerTheme.background,
+                        label: 'Tự động',
+                        selected: _settings.textColor == null,
+                        onTap: () => _settings.textColor = null,
                       ),
-                  ],
-                ),
-              ],
+                      for (final c in readerTextColors)
+                        _ColorDot(
+                          color: c,
+                          background: _settings.readerTheme.background,
+                          selected: _settings.textColor?.toARGB32() == c.toARGB32(),
+                          onTap: () => _settings.textColor = c,
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -489,11 +523,12 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
         final theme = _settings.readerTheme;
         final tb = _tb;
         final marked = _bookmarkHere != null;
+        final fg = _settings.readerForeground;
         final style = TextStyle(
           fontSize: _settings.fontSize,
           height: _settings.lineHeight,
-          color: theme.foreground,
-          fontFamily: _settings.serif ? 'serif' : null,
+          color: fg,
+          fontFamily: _settings.font.family,
         );
         final paged = _paged;
         final outer = MediaQuery.paddingOf(context);
@@ -505,7 +540,7 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
           appBar: _chrome
               ? AppBar(
                   backgroundColor: theme.background,
-                  foregroundColor: theme.foreground,
+                  foregroundColor: fg,
                   title: Text(book.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                   actions: [
                     IconButton(
@@ -598,7 +633,7 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
                                     paged && _pages.isNotEmpty
                                         ? 'Trang ${_page + 1} / ${_pages.length} · ${_label(_pages[_page].firstPara)}'
                                         : _label(_current),
-                                    style: TextStyle(color: theme.foreground.withValues(alpha: 0.7), fontSize: 12),
+                                    style: TextStyle(color: fg.withValues(alpha: 0.7), fontSize: 12),
                                   ),
                                 ),
                               ],
@@ -606,13 +641,13 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
                           ),
                           IconButton(
                             tooltip: 'Ghi chú tại đây',
-                            color: theme.foreground,
+                            color: fg,
                             icon: const Icon(Icons.note_add_outlined),
                             onPressed: _addNoteHere,
                           ),
                           IconButton(
                             tooltip: 'Ghi chú trong sách',
-                            color: theme.foreground,
+                            color: fg,
                             icon: Badge(
                               isLabelVisible: _anns.isNotEmpty,
                               label: Text('${_anns.length}'),
@@ -797,13 +832,10 @@ class _ParagraphViewState extends State<_ParagraphView> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.sticky_note_2_outlined, size: 18, color: widget.theme.foreground),
+                        Icon(Icons.sticky_note_2_outlined, size: 18, color: widget.style.color),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text(
-                            n.note,
-                            style: noteTextStyle(widget.style.fontSize!, color: widget.theme.foreground),
-                          ),
+                          child: Text(n.note, style: noteTextStyle(widget.style.fontSize!, color: widget.style.color)),
                         ),
                       ],
                     ),
@@ -812,6 +844,50 @@ class _ParagraphViewState extends State<_ParagraphView> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Ô tròn chọn màu chữ: chữ "Aa" màu đó trên nền đang dùng.
+class _ColorDot extends StatelessWidget {
+  const _ColorDot({
+    required this.color,
+    required this.background,
+    required this.selected,
+    required this.onTap,
+    this.label,
+  });
+
+  final Color color;
+  final Color background;
+  final bool selected;
+  final VoidCallback onTap;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: label ?? 'Màu chữ',
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: background,
+            shape: BoxShape.circle,
+            border: Border.all(color: selected ? scheme.primary : scheme.outlineVariant, width: selected ? 3 : 1),
+          ),
+          child: Text(
+            label == null ? 'Aa' : 'Tự\nđộng',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: label == null ? 15 : 10, height: 1.1),
+          ),
+        ),
       ),
     );
   }

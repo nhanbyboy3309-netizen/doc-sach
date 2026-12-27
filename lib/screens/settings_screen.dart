@@ -179,7 +179,7 @@ class SettingsScreen extends StatelessWidget {
               const AboutListTile(
                 icon: Icon(Icons.info_outline),
                 applicationName: 'Đọc Sách',
-                applicationVersion: '1.1.0',
+                applicationVersion: '1.2.0',
                 aboutBoxChildren: [
                   Text(
                     'Đọc PDF, EPUB, TXT, HTML. Lưu trang đang đọc, đánh dấu trang, bôi dòng, ghi chú và đồng bộ qua Google Drive.',
