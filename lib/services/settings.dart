@@ -38,6 +38,10 @@ class AppSettings extends ChangeNotifier {
       ReaderTheme.values[(_p.getInt('readerTheme') ?? 0).clamp(0, ReaderTheme.values.length - 1)];
   set readerTheme(ReaderTheme v) => _set(() => _p.setInt('readerTheme', v.index));
 
+  /// Lật từng trang (vuốt ngang / chạm cạnh màn hình) thay vì cuộn dọc.
+  bool get pageTurn => _p.getBool('pageTurn') ?? false;
+  set pageTurn(bool v) => _set(() => _p.setBool('pageTurn', v));
+
   bool get autoSync => _p.getBool('autoSync') ?? true;
   set autoSync(bool v) => _set(() => _p.setBool('autoSync', v));
 

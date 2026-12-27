@@ -281,8 +281,20 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     if (v != null) await _controller.goToPage(pageNumber: v.clamp(1, _pageCount));
   }
 
+  void _turn(int delta) {
+    if (!_controller.isReady) return;
+    final target = (_page + delta).clamp(1, _pageCount);
+    if (target != _page) _controller.goToPage(pageNumber: target);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final settings = AppScope.of(context).settings;
+    return ListenableBuilder(listenable: settings, builder: (context, _) => _build(context, settings.pageTurn));
+  }
+
+  Widget _build(BuildContext context, bool paged) {
+    final settings = AppScope.of(context).settings;
     final store = AppScope.of(context).store;
     final scheme = Theme.of(context).colorScheme;
     final marked = _bookmarkHere != null;
@@ -295,6 +307,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                   tooltip: marked ? 'Bỏ đánh dấu trang' : 'Đánh dấu trang',
                   icon: Icon(marked ? Icons.bookmark : Icons.bookmark_border, color: marked ? Colors.redAccent : null),
                   onPressed: _toggleBookmark,
+                ),
+                IconButton(
+                  tooltip: paged ? 'Chuyển sang cuộn dọc' : 'Chuyển sang lật trang',
+                  icon: Icon(paged ? Icons.swap_vert : Icons.auto_stories_outlined),
+                  onPressed: () => settings.pageTurn = !paged,
                 ),
                 IconButton(
                   tooltip: 'Ghi chú cho trang này',
@@ -315,6 +332,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
             store.fileFor(book).path,
             controller: _controller,
             params: PdfViewerParams(
+              layoutStrategy: paged
+                  ? const SequentialPagesLayout(scrollDirection: Axis.horizontal, fitMode: PdfFitMode.fit)
+                  : const SequentialPagesLayout(),
+              paging: paged ? const PdfPaging() : null,
               backgroundColor: scheme.surfaceContainerHighest,
               onViewerReady: _onReady,
               onPageChanged: _onPageChanged,
@@ -335,21 +356,30 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                   return true;
                 }
                 if (details.tapOn == PdfViewerPart.background || details.tapOn == PdfViewerPart.nonSelectedText) {
-                  setState(() => _chrome = !_chrome);
+                  final w = controller.viewSize.width;
+                  final x = details.localPosition.dx;
+                  if (paged && x < w * 0.28) {
+                    _turn(-1);
+                  } else if (paged && x > w * 0.72) {
+                    _turn(1);
+                  } else {
+                    setState(() => _chrome = !_chrome);
+                  }
                 }
                 return false;
               },
               viewerOverlayBuilder: (context, size, handleLinkTap) => [
-                PdfViewerScrollThumb(
-                  controller: _controller,
-                  orientation: ScrollbarOrientation.right,
-                  thumbSize: const Size(44, 26),
-                  thumbBuilder: (context, thumbSize, pageNumber, controller) => Container(
-                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
-                    alignment: Alignment.center,
-                    child: Text('${pageNumber ?? ''}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                if (!paged)
+                  PdfViewerScrollThumb(
+                    controller: _controller,
+                    orientation: ScrollbarOrientation.right,
+                    thumbSize: const Size(44, 26),
+                    thumbBuilder: (context, thumbSize, pageNumber, controller) => Container(
+                      decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
+                      alignment: Alignment.center,
+                      child: Text('${pageNumber ?? ''}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                    ),
                   ),
-                ),
               ],
               loadingBannerBuilder: (context, bytesDownloaded, totalBytes) =>
                   const Center(child: CircularProgressIndicator()),

@@ -18,6 +18,7 @@
 | **Đánh dấu trang** | Nút 🔖 trên thanh tiêu đề, danh sách đánh dấu để nhảy tới |
 | **Bôi dòng** | Nhấn giữ để chọn chữ → **Bôi dòng**; 5 màu; chạm vào đoạn đã bôi để đổi màu, sửa, xoá |
 | **Ghi chú** | Chọn chữ → **Ghi chú**, hoặc ghi chú cho cả trang/đoạn; tab **Ghi chú** tổng hợp mọi cuốn, tìm kiếm, sao chép ra Markdown |
+| **Lật trang** | Chọn **Cuộn dọc** hoặc **Lật trang** (nút Aa khi đọc sách chữ, nút ⇅ khi đọc PDF, hoặc trong Cài đặt). Lật trang: vuốt ngang hoặc chạm cạnh trái/phải màn hình; chạm giữa để hiện thanh công cụ. Sách chữ được tự chia trang vừa màn hình theo cỡ chữ đang chọn |
 | **Đọc thoải mái** | Mục lục (PDF outline, EPUB nav/ncx), cỡ chữ, giãn dòng, chữ có/không chân, nền Sáng / Giấy cũ / Xanh dịu / Tối, chế độ tối cho cả ứng dụng |
 | **Đồng bộ Google Drive** | Đăng nhập Google → sách, vị trí đọc, đánh dấu, bôi dòng, ghi chú lưu trong thư mục **"Đọc Sách"** trên Drive; tự đồng bộ khi mở/thoát app và sau mỗi thay đổi; máy khác đăng nhập cùng tài khoản sẽ thấy sách (tải file về khi mở) |
 

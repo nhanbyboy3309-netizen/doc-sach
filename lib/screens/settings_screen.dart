@@ -132,6 +132,13 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              SwitchListTile(
+                secondary: const Icon(Icons.auto_stories_outlined),
+                title: const Text('Lật trang'),
+                subtitle: const Text('Vuốt ngang hoặc chạm cạnh màn hình để sang trang, thay vì cuộn dọc'),
+                value: s.settings.pageTurn,
+                onChanged: (v) => s.settings.pageTurn = v,
+              ),
               if (s.updates.supported) ...[
                 const _Header('Cập nhật'),
                 ListTile(
@@ -172,7 +179,7 @@ class SettingsScreen extends StatelessWidget {
               const AboutListTile(
                 icon: Icon(Icons.info_outline),
                 applicationName: 'Đọc Sách',
-                applicationVersion: '1.0.1',
+                applicationVersion: '1.1.0',
                 aboutBoxChildren: [
                   Text(
                     'Đọc PDF, EPUB, TXT, HTML. Lưu trang đang đọc, đánh dấu trang, bôi dòng, ghi chú và đồng bộ qua Google Drive.',

@@ -8,6 +8,7 @@ import '../app.dart';
 import '../models/annotation.dart';
 import '../models/book.dart';
 import '../services/library_store.dart';
+import '../services/paginator.dart';
 import '../services/settings.dart';
 import '../services/text_book.dart';
 import '../widgets/annotation_dialogs.dart';
@@ -36,6 +37,19 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
   Timer? _saveTimer;
   Map<int, List<Annotation>> _byPara = const {};
   List<Annotation> _anns = const [];
+  Set<int> _marks = const {};
+
+  // Chế độ lật trang.
+  List<TextPage> _pages = const [];
+  String _pagesKey = '';
+  String _layoutSig = '';
+  PageController? _pageCtl;
+  int _page = 0;
+  double _downX = 0.5;
+  DateTime _lastTap = DateTime(0);
+  bool _keepChrome = false; // nhảy trang bằng thanh trượt / mục lục: không ẩn thanh công cụ
+
+  bool get _paged => _settings.pageTurn;
 
   Book get book => widget.book;
 
@@ -84,6 +98,16 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
       (m[a.section] ??= []).add(a);
     }
     _byPara = m;
+    _marks = {
+      for (final a in _anns)
+        if (a.kind == AnnotationKind.bookmark) a.section,
+    };
+    // Dấu trang và ô ghi chú chiếm chỗ trên trang: đổi thì phải chia trang lại.
+    _layoutSig = [
+      for (final a in _anns)
+        if (a.kind == AnnotationKind.bookmark || (a.kind == AnnotationKind.note && !a.hasRange))
+          '${a.kind.index}:${a.section}:${a.note.hashCode}',
+    ].join(',');
   }
 
   void _onScroll() {
@@ -126,13 +150,176 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
     if (_tb != null) _savePosition();
     _positions.itemPositions.removeListener(_onScroll);
     _store.removeListener(_onStore);
+    _pageCtl?.dispose();
     super.dispose();
   }
 
   void _jump(int index) {
     final tb = _tb;
     if (tb == null || tb.paragraphs.isEmpty) return;
-    _scroll.jumpTo(index: index.clamp(0, tb.paragraphs.length - 1));
+    index = index.clamp(0, tb.paragraphs.length - 1);
+    if (_paged) {
+      final ctl = _pageCtl;
+      if (ctl == null || !ctl.hasClients || _pages.isEmpty) {
+        setState(() => _current = index);
+        return;
+      }
+      final target = pageOfParagraph(_pages, index);
+      _keepChrome = target != _page;
+      ctl.jumpToPage(target);
+      return;
+    }
+    _scroll.jumpTo(index: index);
+  }
+
+  // ------------------------------------------------------------- lật trang
+
+  /// Chia trang lại khi cỡ màn hình, cỡ chữ hay ghi chú thay đổi; giữ nguyên đoạn đang đọc.
+  void _ensurePages(TextBook tb, PageLayout layout, String key) {
+    if (key == _pagesKey && _pageCtl != null) return;
+    _pagesKey = key;
+    _pages = paginate(
+      tb,
+      layout,
+      notesFor: (i) => [
+        for (final a in _byPara[i] ?? const <Annotation>[])
+          if (!a.hasRange && a.kind == AnnotationKind.note) a.note,
+      ],
+      bookmarked: _marks.contains,
+    );
+    _page = pageOfParagraph(_pages, _current).clamp(0, _pages.isEmpty ? 0 : _pages.length - 1);
+    if (_pages.isNotEmpty) _lastVisible = _pages[_page].lastPara;
+    final old = _pageCtl;
+    _pageCtl = PageController(initialPage: _page);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      old?.dispose();
+      if (mounted) setState(() {}); // số trang ở thanh dưới
+    });
+  }
+
+  void _onPageChanged(int i) {
+    if (i < 0 || i >= _pages.length) return;
+    setState(() {
+      _page = i;
+      _current = _pages[i].anchorPara;
+      _lastVisible = _pages[i].lastPara;
+      if (!_keepChrome) _chrome = false; // lật trang thì ẩn thanh công cụ để đọc trọn trang
+      _keepChrome = false;
+    });
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 700), _savePosition);
+  }
+
+  void _turn(int delta) {
+    final ctl = _pageCtl;
+    if (ctl == null || !ctl.hasClients) return;
+    final target = (_page + delta).clamp(0, _pages.length - 1);
+    if (target != _page) {
+      ctl.animateToPage(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+    }
+  }
+
+  /// Chạm cạnh trái/phải để lật trang, chạm giữa để hiện/ẩn thanh công cụ.
+  void _onPageTap() {
+    final now = DateTime.now();
+    if (now.difference(_lastTap).inMilliseconds < 80) return; // một lần chạm báo hai nơi
+    _lastTap = now;
+    if (_downX < 0.28) {
+      _turn(-1);
+    } else if (_downX > 0.72) {
+      _turn(1);
+    } else {
+      setState(() => _chrome = !_chrome);
+    }
+  }
+
+  Widget _pagedBody(TextBook tb, TextStyle style, ReaderTheme theme, EdgeInsets outer) {
+    const footer = 28.0;
+    return LayoutBuilder(
+      builder: (context, c) {
+        final base = DefaultTextStyle.of(context).style;
+        final scaler = MediaQuery.textScalerOf(context);
+        final layout = PageLayout(
+          style: base.merge(style),
+          noteStyle: base.merge(noteTextStyle(style.fontSize!)),
+          width: c.maxWidth - 40,
+          height: c.maxHeight - outer.top - 12 - outer.bottom - footer,
+          textScaler: scaler,
+        );
+        final key =
+            '${layout.width.toStringAsFixed(1)}x${layout.height.toStringAsFixed(1)}|${style.fontSize}|'
+            '${style.height}|${style.fontFamily}|$scaler|$_layoutSig';
+        _ensurePages(tb, layout, key);
+        final muted = TextStyle(color: theme.foreground.withValues(alpha: 0.55), fontSize: 12);
+        return Listener(
+          onPointerDown: (e) => _downX = e.localPosition.dx / c.maxWidth,
+          child: PageView.builder(
+            key: ValueKey(key),
+            controller: _pageCtl,
+            itemCount: _pages.length,
+            onPageChanged: _onPageChanged,
+            itemBuilder: (context, i) {
+              final page = _pages[i];
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _onPageTap,
+                child: ColoredBox(
+                  color: theme.background,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(20, outer.top + 12, 20, outer.bottom),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            physics: const NeverScrollableScrollPhysics(),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (final sl in page.slices)
+                                  _ParagraphView(
+                                    key: ValueKey('${sl.para}:${sl.start}'),
+                                    index: sl.para,
+                                    start: sl.start,
+                                    end: sl.end,
+                                    paragraph: tb.paragraphs[sl.para],
+                                    annotations: _byPara[sl.para] ?? const [],
+                                    bookmarked: _marks.contains(sl.para),
+                                    style: style,
+                                    theme: theme,
+                                    onToggleChrome: _onPageTap,
+                                    onHighlight: (sel, withNote) => _addHighlight(sl.para, sel, withNote: withNote),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          height: footer,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  tb.chapterAt(page.firstPara),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: muted,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Text('${i + 1} / ${_pages.length}', style: muted),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
   }
 
   // ------------------------------------------------------------- thao tác
@@ -235,6 +422,15 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, icon: Icon(Icons.swap_vert), label: Text('Cuộn dọc')),
+                    ButtonSegment(value: true, icon: Icon(Icons.auto_stories_outlined), label: Text('Lật trang')),
+                  ],
+                  selected: {_settings.pageTurn},
+                  onSelectionChanged: (v) => _settings.pageTurn = v.first,
+                ),
+                const SizedBox(height: 12),
                 Text('Cỡ chữ: ${_settings.fontSize.round()}'),
                 Slider(
                   value: _settings.fontSize,
@@ -299,8 +495,13 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
           color: theme.foreground,
           fontFamily: _settings.serif ? 'serif' : null,
         );
+        final paged = _paged;
+        final outer = MediaQuery.paddingOf(context);
         return Scaffold(
           backgroundColor: theme.background,
+          // Lật trang: thanh công cụ nổi lên trên trang để trang không bị chia lại mỗi lần hiện/ẩn.
+          extendBodyBehindAppBar: paged,
+          extendBody: paged,
           appBar: _chrome
               ? AppBar(
                   backgroundColor: theme.background,
@@ -328,35 +529,37 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
                   ],
                 )
               : null,
-          body: SafeArea(
-            bottom: false,
-            child: _error != null
-                ? Center(
-                    child: Padding(padding: const EdgeInsets.all(24), child: Text('Không mở được sách: $_error')),
-                  )
-                : tb == null
-                ? const Center(child: CircularProgressIndicator())
-                : tb.paragraphs.isEmpty
-                ? const Center(child: Text('Sách không có nội dung chữ.'))
-                : ScrollablePositionedList.builder(
-                    itemScrollController: _scroll,
-                    itemPositionsListener: _positions,
-                    initialScrollIndex: _current.clamp(0, tb.paragraphs.length - 1),
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 80),
-                    itemCount: tb.paragraphs.length,
-                    itemBuilder: (context, i) => _ParagraphView(
-                      key: ValueKey(i),
-                      index: i,
-                      paragraph: tb.paragraphs[i],
-                      annotations: _byPara[i] ?? const [],
-                      bookmarked: _anns.any((a) => a.kind == AnnotationKind.bookmark && a.section == i),
-                      style: style,
-                      theme: theme,
-                      onToggleChrome: () => setState(() => _chrome = !_chrome),
-                      onHighlight: (sel, withNote) => _addHighlight(i, sel, withNote: withNote),
-                    ),
-                  ),
-          ),
+          body: paged && _error == null && tb != null && tb.paragraphs.isNotEmpty
+              ? _pagedBody(tb, style, theme, outer)
+              : SafeArea(
+                  bottom: false,
+                  child: _error != null
+                      ? Center(
+                          child: Padding(padding: const EdgeInsets.all(24), child: Text('Không mở được sách: $_error')),
+                        )
+                      : tb == null
+                      ? const Center(child: CircularProgressIndicator())
+                      : tb.paragraphs.isEmpty
+                      ? const Center(child: Text('Sách không có nội dung chữ.'))
+                      : ScrollablePositionedList.builder(
+                          itemScrollController: _scroll,
+                          itemPositionsListener: _positions,
+                          initialScrollIndex: _current.clamp(0, tb.paragraphs.length - 1),
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 80),
+                          itemCount: tb.paragraphs.length,
+                          itemBuilder: (context, i) => _ParagraphView(
+                            key: ValueKey(i),
+                            index: i,
+                            paragraph: tb.paragraphs[i],
+                            annotations: _byPara[i] ?? const [],
+                            bookmarked: _anns.any((a) => a.kind == AnnotationKind.bookmark && a.section == i),
+                            style: style,
+                            theme: theme,
+                            onToggleChrome: () => setState(() => _chrome = !_chrome),
+                            onHighlight: (sel, withNote) => _addHighlight(i, sel, withNote: withNote),
+                          ),
+                        ),
+                ),
           bottomNavigationBar: _chrome && tb != null && tb.paragraphs.isNotEmpty
               ? Material(
                   color: theme.background,
@@ -372,17 +575,29 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
                               children: [
                                 SliderTheme(
                                   data: SliderTheme.of(context).copyWith(trackHeight: 2),
-                                  child: Slider(
-                                    value: _current.toDouble().clamp(0, (tb.paragraphs.length - 1).toDouble()),
-                                    max: (tb.paragraphs.length - 1).toDouble().clamp(1, double.infinity),
-                                    onChanged: (v) => setState(() => _current = v.round()),
-                                    onChangeEnd: (v) => _jump(v.round()),
-                                  ),
+                                  child: paged && _pages.length > 1
+                                      ? Slider(
+                                          value: _page.toDouble().clamp(0, (_pages.length - 1).toDouble()),
+                                          max: (_pages.length - 1).toDouble(),
+                                          onChanged: (v) => setState(() => _page = v.round()),
+                                          onChangeEnd: (v) {
+                                            _keepChrome = v.round() != _pageCtl?.page?.round();
+                                            _pageCtl?.jumpToPage(v.round());
+                                          },
+                                        )
+                                      : Slider(
+                                          value: _current.toDouble().clamp(0, (tb.paragraphs.length - 1).toDouble()),
+                                          max: (tb.paragraphs.length - 1).toDouble().clamp(1, double.infinity),
+                                          onChanged: (v) => setState(() => _current = v.round()),
+                                          onChangeEnd: (v) => _jump(v.round()),
+                                        ),
                                 ),
                                 Padding(
                                   padding: const EdgeInsets.only(left: 12),
                                   child: Text(
-                                    _label(_current),
+                                    paged && _pages.isNotEmpty
+                                        ? 'Trang ${_page + 1} / ${_pages.length} · ${_label(_pages[_page].firstPara)}'
+                                        : _label(_current),
                                     style: TextStyle(color: theme.foreground.withValues(alpha: 0.7), fontSize: 12),
                                   ),
                                 ),
@@ -428,8 +643,13 @@ class _ParagraphView extends StatefulWidget {
     required this.theme,
     required this.onToggleChrome,
     required this.onHighlight,
+    this.start = 0,
+    this.end,
   });
 
+  /// Chỉ vẽ ký tự [start, end) của đoạn (chế độ lật trang cắt đoạn dài qua nhiều trang).
+  final int start;
+  final int? end;
   final int index;
   final TextParagraph paragraph;
   final List<Annotation> annotations;
@@ -459,15 +679,18 @@ class _ParagraphViewState extends State<_ParagraphView> {
       r.dispose();
     }
     _recognizers.clear();
-    final text = widget.paragraph.text;
-    final hl = widget.annotations.where((a) => a.hasRange).toList()..sort((a, b) => a.start!.compareTo(b.start!));
+    final from = widget.start;
+    final to = widget.end ?? widget.paragraph.text.length;
+    final text = widget.paragraph.text.substring(from, to);
+    final hl = widget.annotations.where((a) => a.hasRange && a.end! > from && a.start! < to).toList()
+      ..sort((a, b) => a.start!.compareTo(b.start!));
     if (hl.isEmpty) return TextSpan(text: text, style: base);
     final dark = widget.theme == ReaderTheme.dark;
     final children = <TextSpan>[];
     var pos = 0;
     for (final a in hl) {
-      final s = a.start!.clamp(pos, text.length);
-      final e = a.end!.clamp(s, text.length);
+      final s = (a.start! - from).clamp(pos, text.length);
+      final e = (a.end! - from).clamp(s, text.length);
       if (s > pos) children.add(TextSpan(text: text.substring(pos, s)));
       if (e > s) {
         final rec = TapGestureRecognizer()..onTap = () => showAnnotationActions(context, a);
@@ -508,7 +731,12 @@ class _ParagraphViewState extends State<_ParagraphView> {
             fontWeight: FontWeight.w700,
             height: 1.3,
           );
-    final notes = widget.annotations.where((a) => !a.hasRange && a.kind == AnnotationKind.note).toList();
+    final from = widget.start;
+    final isEnd = (widget.end ?? p.text.length) >= p.text.length;
+    final notes = isEnd
+        ? widget.annotations.where((a) => !a.hasRange && a.kind == AnnotationKind.note).toList()
+        : const <Annotation>[];
+    TextSelection shift(TextSelection sel) => TextSelection(baseOffset: sel.start + from, extentOffset: sel.end + from);
     final selectable = SelectableText.rich(
       _buildSpan(base),
       textAlign: p.heading == 0 ? TextAlign.justify : TextAlign.start,
@@ -521,7 +749,7 @@ class _ParagraphViewState extends State<_ParagraphView> {
               label: 'Bôi dòng',
               onPressed: () {
                 editable.hideToolbar();
-                widget.onHighlight(sel, false);
+                widget.onHighlight(shift(sel), false);
                 editable.userUpdateTextEditingValue(
                   editable.textEditingValue.copyWith(selection: TextSelection.collapsed(offset: sel.end)),
                   SelectionChangedCause.toolbar,
@@ -532,7 +760,7 @@ class _ParagraphViewState extends State<_ParagraphView> {
               label: 'Ghi chú',
               onPressed: () {
                 editable.hideToolbar();
-                widget.onHighlight(sel, true);
+                widget.onHighlight(shift(sel), true);
               },
             ),
           ],
@@ -543,13 +771,13 @@ class _ParagraphViewState extends State<_ParagraphView> {
     );
     return Padding(
       padding: EdgeInsets.only(
-        top: p.heading > 0 ? widget.style.fontSize! * 1.2 : 0,
-        bottom: widget.style.fontSize! * 0.7,
+        top: p.heading > 0 && from == 0 ? widget.style.fontSize! * 1.2 : 0,
+        bottom: isEnd ? widget.style.fontSize! * 0.7 : 0,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.bookmarked)
+          if (widget.bookmarked && from == 0)
             Align(
               alignment: Alignment.centerRight,
               child: Icon(Icons.bookmark, color: Colors.redAccent, size: widget.style.fontSize),
@@ -574,7 +802,7 @@ class _ParagraphViewState extends State<_ParagraphView> {
                         Expanded(
                           child: Text(
                             n.note,
-                            style: TextStyle(color: widget.theme.foreground, fontSize: widget.style.fontSize! * 0.85),
+                            style: noteTextStyle(widget.style.fontSize!, color: widget.theme.foreground),
                           ),
                         ),
                       ],

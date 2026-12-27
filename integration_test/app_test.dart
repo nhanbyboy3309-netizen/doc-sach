@@ -140,6 +140,29 @@ void main() {
     await shot(t, '08_doc_giay_cu');
     expect(epub.position, isNot(savedPos));
 
+    // Chế độ lật trang.
+    await t.tap(find.byTooltip('Cỡ chữ & màu nền'));
+    await wait(t, 600);
+    await t.tap(find.text('Lật trang'));
+    await wait(t, 600);
+    Navigator.of(t.element(find.text('Lật trang'))).pop();
+    await wait(t, 800);
+    await shot(t, '08b_lat_trang');
+    final pageLabel = find.textContaining(RegExp(r'^\d+ / \d+$'));
+    expect(pageLabel, findsWidgets);
+    final before = (t.widget(pageLabel.first) as Text).data;
+    final screen = t.getRect(find.byType(PageView));
+    await t.tapAt(Offset(screen.right - 15, screen.center.dy)); // chạm cạnh phải -> trang sau
+    await wait(t, 800);
+    await shot(t, '08c_lat_trang_sau');
+    final after = (t.widget(find.textContaining(RegExp(r'^\d+ / \d+$')).first) as Text).data;
+    expect(after, isNot(before));
+    await t.drag(find.byType(PageView), const Offset(-300, 0)); // vuốt sang trái -> trang sau nữa
+    await wait(t, 800);
+    await t.tapAt(screen.center); // chạm giữa -> hiện thanh công cụ
+    await wait(t, 600);
+    await shot(t, '08d_lat_trang_thanh_cong_cu');
+
     await t.binding.handlePopRoute(); // nút Back của Android
     await wait(t, 800);
 
@@ -168,6 +191,12 @@ void main() {
     await t.tap(find.text('Chapter 3'));
     await wait(t, 1500);
     expect(pdf.position, 3);
+    // PDF lật trang: chạm cạnh phải sang trang 4.
+    final pv = t.getRect(find.byType(PdfViewer));
+    await t.tapAt(Offset(pv.right - 12, pv.center.dy));
+    await wait(t, 1500);
+    await shot(t, '12b_pdf_lat_trang');
+    expect(pdf.position, 4);
     await t.binding.handlePopRoute(); // nút Back của Android
     await wait(t, 800);
     await shot(t, '13_thu_vien_tien_do');
