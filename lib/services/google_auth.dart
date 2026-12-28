@@ -3,23 +3,26 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 
 /// Tài khoản Google đang dùng (được nhớ lại giữa các lần mở ứng dụng).
 class AuthUser {
-  const AuthUser({required this.email, this.displayName, this.photoUrl});
+  const AuthUser({required this.email, this.id, this.displayName, this.photoUrl});
   final String email;
+  final String? id;
   final String? displayName;
   final String? photoUrl;
 
   factory AuthUser.of(GoogleSignInAccount a) =>
-      AuthUser(email: a.email, displayName: a.displayName, photoUrl: a.photoUrl);
+      AuthUser(email: a.email, id: a.id, displayName: a.displayName, photoUrl: a.photoUrl);
 
-  Map<String, dynamic> toJson() => {'email': email, 'displayName': displayName, 'photoUrl': photoUrl};
+  Map<String, dynamic> toJson() => {'email': email, 'id': id, 'displayName': displayName, 'photoUrl': photoUrl};
   factory AuthUser.fromJson(Map<String, dynamic> j) => AuthUser(
     email: j['email'] as String,
+    id: j['id'] as String?,
     displayName: j['displayName'] as String?,
     photoUrl: j['photoUrl'] as String?,
   );
@@ -27,27 +30,27 @@ class AuthUser {
 
 /// Đăng nhập tài khoản Google của người dùng và lấy mã truy cập Drive.
 ///
-/// Trên Android, đăng nhập "ngầm" khi mở app (Credential Manager) hay thất bại, nên tài khoản
-/// đã đăng nhập được lưu lại; quyền Drive đã cấp được lấy lại trực tiếp qua AuthorizationClient
-/// mà không cần đăng nhập lại.
+/// Tài khoản đã đăng nhập được lưu lại trên máy. Khi mở app KHÔNG đăng nhập lại (đăng nhập
+/// "ngầm" của Android có thể hiện bảng chọn tài khoản); mã truy cập Drive được lấy thẳng qua
+/// AuthorizationClient của Android, kèm email của tài khoản đã lưu, nên không phải hỏi lại.
 class GoogleAuth extends ChangeNotifier {
   static const _prefsKey = 'googleUser';
 
   AuthUser? account;
-  GoogleSignInAccount? _live;
   String? lastError;
-  bool _initialized = false;
   String? _token;
 
   bool get isSupported =>
       !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
   bool get isSignedIn => account != null;
 
-  GoogleSignInAuthorizationClient get _authz => _live?.authorizationClient ?? GoogleSignIn.instance.authorizationClient;
+  Future<void>? _init;
 
-  Future<void> init() async {
-    if (_initialized || !isSupported) return;
-    _initialized = true;
+  /// Nạp tài khoản đã lưu và khởi tạo Google Sign-In (chỉ một lần; gọi lại thì chờ lần đầu).
+  Future<void> init() => _init ??= _doInit();
+
+  Future<void> _doInit() async {
+    if (!isSupported) return;
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_prefsKey);
     if (saved != null) {
@@ -58,27 +61,22 @@ class GoogleAuth extends ChangeNotifier {
     }
     try {
       await GoogleSignIn.instance.initialize(serverClientId: AppConfig.googleServerClientId);
-      GoogleSignIn.instance.authenticationEvents.listen(
-        (e) {
-          if (e is GoogleSignInAuthenticationEventSignIn) {
-            _live = e.user;
-            _remember(AuthUser.of(e.user));
-            notifyListeners();
-          }
-        },
-        // Lỗi đăng nhập ngầm không cần báo: tài khoản đã nhớ vẫn dùng được.
-        onError: (Object e) {},
-      );
-      unawaited(GoogleSignIn.instance.attemptLightweightAuthentication()?.catchError((_) => null));
+      GoogleSignIn.instance.authenticationEvents.listen((e) {
+        if (e is GoogleSignInAuthenticationEventSignIn) {
+          _remember(AuthUser.of(e.user));
+          notifyListeners();
+        }
+      }, onError: (Object e) {});
     } catch (e) {
       lastError = _describe(e);
       notifyListeners();
     }
   }
 
-  void _remember(AuthUser u) {
+  Future<void> _remember(AuthUser u) async {
     account = u;
-    SharedPreferences.getInstance().then((p) => p.setString(_prefsKey, jsonEncode(u.toJson())));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefsKey, jsonEncode(u.toJson()));
   }
 
   /// Mở hộp thoại chọn tài khoản Google và xin quyền Drive.
@@ -92,10 +90,9 @@ class GoogleAuth extends ChangeNotifier {
     try {
       lastError = null;
       final acc = await GoogleSignIn.instance.authenticate(scopeHint: AppConfig.driveScopes);
-      _live = acc;
       final auth = await acc.authorizationClient.authorizeScopes(AppConfig.driveScopes);
       _token = auth.accessToken;
-      _remember(AuthUser.of(acc));
+      await _remember(AuthUser.of(acc));
       notifyListeners();
       return true;
     } catch (e) {
@@ -114,7 +111,6 @@ class GoogleAuth extends ChangeNotifier {
       } catch (_) {}
     }
     account = null;
-    _live = null;
     _token = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_prefsKey);
@@ -125,16 +121,24 @@ class GoogleAuth extends ChangeNotifier {
   Future<String?> accessToken({bool interactive = false, bool refresh = false}) async {
     if (account == null) return null;
     await init();
+    final user = account!;
     if (refresh && _token != null) {
-      await _authz.clearAuthorizationToken(accessToken: _token!);
+      await GoogleSignInPlatform.instance.clearAuthorizationToken(ClearAuthorizationTokenParams(accessToken: _token!));
       _token = null;
     }
     if (_token != null) return _token;
-    var auth = await _authz.authorizationForScopes(AppConfig.driveScopes);
-    if (auth == null && interactive) {
-      auth = await _authz.authorizeScopes(AppConfig.driveScopes);
-    }
-    _token = auth?.accessToken;
+    Future<String?> ask(bool prompt) async => (await GoogleSignInPlatform.instance.clientAuthorizationTokensForScopes(
+      ClientAuthorizationTokensForScopesParameters(
+        request: AuthorizationRequestDetails(
+          scopes: AppConfig.driveScopes,
+          userId: user.id,
+          email: user.email,
+          promptIfUnauthorized: prompt,
+        ),
+      ),
+    ))?.accessToken;
+    _token = await ask(false);
+    if (_token == null && interactive) _token = await ask(true);
     return _token;
   }
 
